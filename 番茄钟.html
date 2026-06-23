@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🍅 番茄钟</title>
+<style>
+  :root {
+    --bg1: #ff6b6b; --bg2: #ee5253;
+    --card: rgba(255,255,255,0.12);
+    --text: #fff;
+    --accent: #fff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh;
+    transition: background 0.8s ease;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app {
+    width: 420px; max-width: 92vw;
+    background: var(--card);
+    backdrop-filter: blur(14px);
+    border-radius: 28px;
+    padding: 32px 28px 28px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    text-align: center;
+    position: relative;
+  }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: 1px; margin-bottom: 22px; }
+  h1 .tom { font-size: 26px; }
+
+  /* mode tabs */
+  .tabs { display: flex; gap: 8px; background: rgba(0,0,0,0.12); padding: 5px; border-radius: 14px; margin-bottom: 26px; }
+  .tab {
+    flex: 1; padding: 9px 0; border: none; border-radius: 10px;
+    background: transparent; color: var(--text); font-size: 13px; cursor: pointer;
+    opacity: 0.7; transition: all 0.2s; font-weight: 500;
+  }
+  .tab.active { background: rgba(255,255,255,0.95); color: #333; opacity: 1; font-weight: 600; }
+
+  /* timer ring */
+  .ring-wrap { position: relative; width: 240px; height: 240px; margin: 0 auto 26px; }
+  svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: rgba(255,255,255,0.18); stroke-width: 10; }
+  .ring-fg { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round;
+             transition: stroke-dashoffset 0.4s linear; }
+  .time {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .time .clock { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+  .time .label { font-size: 13px; opacity: 0.85; margin-top: 4px; letter-spacing: 1px; }
+
+  /* controls */
+  .controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 24px; }
+  .btn {
+    border: none; cursor: pointer; font-size: 15px; font-weight: 600;
+    border-radius: 14px; transition: transform 0.1s, background 0.2s; color: #333;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn-main { background: #fff; padding: 14px 44px; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
+  .btn-icon {
+    background: rgba(255,255,255,0.22); color: #fff; width: 50px; height: 50px;
+    border-radius: 14px; font-size: 20px; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* stats */
+  .stats { display: flex; justify-content: space-around; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.18); }
+  .stat .num { font-size: 26px; font-weight: 700; }
+  .stat .cap { font-size: 12px; opacity: 0.8; margin-top: 2px; }
+
+  /* settings panel */
+  .gear { position: absolute; top: 22px; right: 24px; background: none; border: none; color: #fff;
+          font-size: 20px; cursor: pointer; opacity: 0.85; }
+  .gear:hover { opacity: 1; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none;
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    width: 360px; max-width: 90vw; background: #fff; color: #333; border-radius: 22px;
+    padding: 26px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .panel h2 { font-size: 18px; margin-bottom: 20px; }
+  .field { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; font-size: 14px; }
+  .field input[type=number] {
+    width: 70px; padding: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; text-align: center;
+  }
+  .switch { position: relative; width: 46px; height: 26px; }
+  .switch input { display: none; }
+  .slider { position: absolute; inset: 0; background: #ccc; border-radius: 26px; transition: 0.2s; cursor: pointer; }
+  .slider:before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+                   background: #fff; border-radius: 50%; transition: 0.2s; }
+  .switch input:checked + .slider { background: #ee5253; }
+  .switch input:checked + .slider:before { transform: translateX(20px); }
+  .panel-actions { display: flex; gap: 10px; margin-top: 8px; }
+  .panel-actions .btn { flex: 1; padding: 12px; }
+  .btn-save { background: #ee5253; color: #fff; }
+  .btn-cancel { background: #eee; color: #555; }
+  .hint { font-size: 11px; opacity: 0.6; margin-top: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="app">
+    <button class="gear" id="gearBtn" title="设置">⚙️</button>
+    <h1><span class="tom">🍅</span> 番茄钟</h1>
+
+    <div class="tabs">
+      <button class="tab active" data-mode="focus">专注</button>
+      <button class="tab" data-mode="short">短休息</button>
+      <button class="tab" data-mode="long">长休息</button>
+    </div>
+
+    <div class="ring-wrap">
+      <svg width="240" height="240">
+        <circle class="ring-bg" cx="120" cy="120" r="110"></circle>
+        <circle class="ring-fg" id="ring" cx="120" cy="120" r="110"></circle>
+      </svg>
+      <div class="time">
+        <div class="clock" id="clock">25:00</div>
+        <div class="label" id="modeLabel">专注时间</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-main" id="startBtn">开始</button>
+      <button class="btn btn-icon" id="resetBtn" title="重置">↻</button>
+      <button class="btn btn-icon" id="skipBtn" title="跳过">⏭</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="statCount">0</div><div class="cap">今日番茄</div></div>
+      <div class="stat"><div class="num" id="statMin">0</div><div class="cap">专注分钟</div></div>
+      <div class="stat"><div class="num" id="statRound">1</div><div class="cap">当前轮次</div></div>
+    </div>
+  </div>
+
+  <!-- settings -->
+  <div class="overlay" id="overlay">
+    <div class="panel">
+      <h2>⚙️ 设置</h2>
+      <div class="field"><span>专注时长（分钟）</span><input type="number" id="inFocus" min="1" max="180"></div>
+      <div class="field"><span>短休息（分钟）</span><input type="number" id="inShort" min="1" max="60"></div>
+      <div class="field"><span>长休息（分钟）</span><input type="number" id="inLong" min="1" max="120"></div>
+      <div class="field"><span>几个番茄后长休息</span><input type="number" id="inInterval" min="2" max="12"></div>
+      <div class="field"><span>结束后自动开始下一段</span>
+        <label class="switch"><input type="checkbox" id="inAuto"><span class="slider"></span></label></div>
+      <div class="field"><span>声音提醒</span>
+        <label class="switch"><input type="checkbox" id="inSound"><span class="slider"></span></label></div>
+      <div class="field"><span>桌面通知</span>
+        <label class="switch"><input type="checkbox" id="inNotify"><span class="slider"></span></label></div>
+      <div class="panel-actions">
+        <button class="btn btn-cancel" id="cancelBtn">取消</button>
+        <button class="btn btn-save" id="saveBtn">保存</button>
+      </div>
+      <div class="hint">设置与统计自动保存在本机浏览器。桌面通知需首次允许权限。</div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- 默认配置 ----------
+  var DEFAULTS = { focus: 25, short: 5, long: 15, interval: 4, auto: false, sound: true, notify: true };
+  var THEMES = {
+    focus: ["#ff6b6b", "#ee5253", "专注时间"],
+    short: ["#0abde3", "#0a9bbd", "短休息"],
+    long:  ["#10ac84", "#0d8a6a", "长休息"]
+  };
+
+  // ---------- 状态 ----------
+  var cfg = loadCfg();
+  var mode = "focus";
+  var running = false;
+  var remaining = cfg.focus * 60;   // 秒
+  var total = cfg.focus * 60;
+  var ticker = null;
+  var round = 1;                     // 第几个专注番茄
+  var audioCtx = null;
+
+  var R = 110, CIRC = 2 * Math.PI * R;
+
+  // ---------- DOM ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var ring = $("ring"), clockEl = $("clock"), modeLabel = $("modeLabel");
+  ring.style.strokeDasharray = CIRC;
+
+  // ---------- 配置存取 ----------
+  function loadCfg() {
+    try {
+      var s = JSON.parse(localStorage.getItem("pomodoro_cfg") || "{}");
+      var c = {};
+      for (var k in DEFAULTS) c[k] = (s[k] !== undefined) ? s[k] : DEFAULTS[k];
+      return c;
+    } catch (e) { return Object.assign({}, DEFAULTS); }
+  }
+  function saveCfg() { localStorage.setItem("pomodoro_cfg", JSON.stringify(cfg)); }
+
+  // ---------- 统计 ----------
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+  function loadStats() {
+    try {
+      var s = JSON.parse(localStorage.getItem("pomodoro_stats") || "{}");
+      if (s.date !== todayKey()) s = { date: todayKey(), count: 0, minutes: 0 };
+      return s;
+    } catch (e) { return { date: todayKey(), count: 0, minutes: 0 }; }
+  }
+  function saveStats(s) { localStorage.setItem("pomodoro_stats", JSON.stringify(s)); }
+  function renderStats() {
+    var s = loadStats();
+    $("statCount").textContent = s.count;
+    $("statMin").textContent = s.minutes;
+    $("statRound").textContent = round;
+  }
+
+  // ---------- 渲染 ----------
+  function durFor(m) { return cfg[m] * 60; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function fmt(sec) { return pad(Math.floor(sec / 60)) + ":" + pad(sec % 60); }
+
+  function applyTheme() {
+    var t = THEMES[mode];
+    document.documentElement.style.setProperty("--bg1", t[0]);
+    document.documentElement.style.setProperty("--bg2", t[1]);
+    modeLabel.textContent = t[2];
+    document.querySelectorAll(".tab").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.mode === mode);
+    });
+  }
+  function render() {
+    clockEl.textContent = fmt(remaining);
+    var off = CIRC * (1 - (total ? remaining / total : 0));
+    ring.style.strokeDashoffset = off;
+    document.title = (running ? "▶ " : "") + fmt(remaining) + " · 🍅" ;
+    $("startBtn").textContent = running ? "暂停" : "开始";
+  }
+
+  // ---------- 模式切换 ----------
+  function setMode(m, keepRunning) {
+    mode = m;
+    total = durFor(m);
+    remaining = total;
+    if (!keepRunning) { stop(); }
+    applyTheme(); render(); renderStats();
+  }
+
+  // ---------- 计时控制 ----------
+  function tick() {
+    if (remaining > 0) {
+      remaining--;
+      render();
+    }
+    if (remaining <= 0) { complete(); }
+  }
+  function start() {
+    if (running) return;
+    if (remaining <= 0) { remaining = total; }
+    running = true;
+    initAudio();
+    ticker = setInterval(tick, 1000);
+    render();
+  }
+  function stop() {
+    running = false;
+    if (ticker) { clearInterval(ticker); ticker = null; }
+    render();
+  }
+  function toggle() { running ? stop() : start(); }
+  function reset() { stop(); remaining = total; render(); }
+
+  // ---------- 一段结束 ----------
+  function complete() {
+    stop();
+    notify();
+    beep();
+
+    if (mode === "focus") {
+      // 记录统计
+      var s = loadStats();
+      s.count += 1;
+      s.minutes += cfg.focus;
+      saveStats(s);
+      // 决定下一段
+      var next = (round % cfg.interval === 0) ? "long" : "short";
+      round += 1;
+      setMode(next, true);
+    } else {
+      setMode("focus", true);
+    }
+    renderStats();
+    if (cfg.auto) { start(); }
+  }
+  function skip() { remaining = 0; complete(); }
+
+  // ---------- 提醒：声音 ----------
+  function initAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function beep() {
+    if (!cfg.sound) return;
+    initAudio();
+    if (!audioCtx) return;
+    var notes = [880, 1175, 1568]; // 三声上扬的提示音
+    notes.forEach(function (f, i) {
+      var t0 = audioCtx.currentTime + i * 0.18;
+      var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = "sine"; osc.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t0); osc.stop(t0 + 0.34);
+    });
+  }
+
+  // ---------- 提醒：桌面通知 ----------
+  function notify() {
+    if (!cfg.notify) return;
+    if (!("Notification" in window)) return;
+    var msg = (mode === "focus") ? "专注结束，休息一下吧！🎉" : "休息结束，开始下一个番茄 🍅";
+    if (Notification.permission === "granted") {
+      try { new Notification("🍅 番茄钟", { body: msg }); } catch (e) {}
+    }
+  }
+  function askNotify() {
+    if (("Notification" in window) && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+  }
+
+  // ---------- 设置面板 ----------
+  function openSettings() {
+    $("inFocus").value = cfg.focus;
+    $("inShort").value = cfg.short;
+    $("inLong").value = cfg.long;
+    $("inInterval").value = cfg.interval;
+    $("inAuto").checked = cfg.auto;
+    $("inSound").checked = cfg.sound;
+    $("inNotify").checked = cfg.notify;
+    $("overlay").classList.add("show");
+  }
+  function closeSettings() { $("overlay").classList.remove("show"); }
+  function saveSettings() {
+    function clamp(v, lo, hi, d) { v = parseInt(v, 10); if (isNaN(v)) v = d; return Math.min(hi, Math.max(lo, v)); }
+    cfg.focus    = clamp($("inFocus").value, 1, 180, 25);
+    cfg.short    = clamp($("inShort").value, 1, 60, 5);
+    cfg.long     = clamp($("inLong").value, 1, 120, 15);
+    cfg.interval = clamp($("inInterval").value, 2, 12, 4);
+    cfg.auto   = $("inAuto").checked;
+    cfg.sound  = $("inSound").checked;
+    cfg.notify = $("inNotify").checked;
+    saveCfg();
+    if (cfg.notify) askNotify();
+    // 未运行时刷新当前时长
+    if (!running) { total = durFor(mode); remaining = total; }
+    closeSettings(); render();
+  }
+
+  // ---------- 事件 ----------
+  $("startBtn").addEventListener("click", function () { toggle(); askNotify(); });
+  $("resetBtn").addEventListener("click", reset);
+  $("skipBtn").addEventListener("click", skip);
+  $("gearBtn").addEventListener("click", openSettings);
+  $("cancelBtn").addEventListener("click", closeSettings);
+  $("saveBtn").addEventListener("click", saveSettings);
+  $("overlay").addEventListener("click", function (e) { if (e.target === $("overlay")) closeSettings(); });
+  document.querySelectorAll(".tab").forEach(function (b) {
+    b.addEventListener("click", function () { setMode(b.dataset.mode, false); });
+  });
+  // 空格键 开始/暂停
+  document.addEventListener("keydown", function (e) {
+    if (e.code === "Space" && !$("overlay").classList.contains("show")) {
+      e.preventDefault(); toggle();
+    }
+  });
+
+  // ---------- 初始化 ----------
+  applyTheme();
+  render();
+  renderStats();
+})();
+</script>
+</body>
+</html>
